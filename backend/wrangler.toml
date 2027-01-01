@@ -1,0 +1,12 @@
+name = "genxovise-gax-api"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "GAX_DB"
+database_name = "REPLACE_WITH_GAX_D1_DATABASE_NAME"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[vars]
+# Set GAX_ENGINE_URL as a Worker secret/variable during deployment.
+# Set GAX_ENGINE_TOKEN with: npx wrangler secret put GAX_ENGINE_TOKEN
