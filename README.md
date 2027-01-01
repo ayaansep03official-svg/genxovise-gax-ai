@@ -44,15 +44,17 @@ The selected starting model is `@cf/google/gemma-4-26b-a4b-it`. The model is con
 
 ## Setup
 
-1. Create a D1 database for GAX:
+1. Open a terminal in the repository and enter the Worker directory:
+   `cd backend`
+2. Create a D1 database for GAX:
    `npx wrangler d1 create genxovise-gax-db`
-2. Copy the returned database name and ID into `backend/wrangler.toml`.
-3. From the `backend/` directory, install/use Wrangler and authenticate:
+3. Copy the returned database name and ID into this directory's `wrangler.toml`.
+4. Authenticate Wrangler:
    `npx wrangler login`
-4. Apply the schema to the local development database:
+5. Apply the schema to the local development database:
    `npx wrangler d1 execute genxovise-gax-db --local --file=../database/schema.sql`
-5. Set `ALLOWED_ORIGINS` in `backend/wrangler.toml` to the exact GenXovise website origin(s). Do not use a wildcard for the production chat API.
-6. Start the Worker locally:
+6. Set `ALLOWED_ORIGINS` in `wrangler.toml` to the exact GenXovise website origin(s). Do not use a wildcard for the production chat API.
+7. Start the Worker locally:
    `npx wrangler dev`
 
 Workers AI inference runs on Cloudflare infrastructure even during local development, so local testing still uses your Cloudflare account and may consume paid or free Workers AI allocation. Review current usage and pricing before repeated testing.
