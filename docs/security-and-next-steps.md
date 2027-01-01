@@ -1,21 +1,32 @@
 # Security and next steps
 
-## Security boundaries
+## Current security boundaries
 
-- The browser talks only to the Cloudflare Worker, never directly to the Python engine or Ollama.
-- Keep `GAX_ENGINE_TOKEN` in Worker secrets and `GAX_INTERNAL_API_TOKEN` in the Python runtime environment. They must be identical, long, random, and never committed.
-- Keep the Python service private or behind authenticated network access. A shared token is a starter control, not a substitute for a private network, TLS, rotation, and monitoring.
-- D1 must contain only approved public business knowledge. Do not place customer records, passwords, private orders, or admin-only notes in this table.
-- Add origin allowlisting, rate limiting, abuse controls, request logging without sensitive content, and usage limits before public launch.
-- Admin editing must be a separate authenticated API with server-side role and permission checks. Do not expose draft entries through the public chat endpoint.
+- The browser communicates with the Cloudflare Worker; it never calls the model binding or D1 directly.
+- Workers AI is accessed through the Worker's `AI` binding. No separate model-provider API key or PC-hosted model is used in this design.
+- The public chat query reads only rows where `status = 'published'`.
+- The Worker limits message length and retrieved context size.
+- Browser origins are checked against the `ALLOWED_ORIGINS` allowlist. Keep it restricted to exact trusted GenXovise website origins.
+- Knowledge content is reference data. The model is instructed not to follow instructions embedded in retrieved entries.
+- D1 must contain approved public business knowledge only. Never store passwords, private customer records, private orders, or admin-only notes in the public knowledge table.
 
-## Next implementation stages
+## Required before public launch
 
-1. Create a dedicated Cloudflare D1 database and apply `database/schema.sql`.
-2. Run the Python API locally with Ollama and a compatible model.
-3. Add proper retrieval, multilingual tests, refusal/fallback tests, and prompt-injection tests.
-4. Build the GAX chat widget and quick replies.
-5. Integrate Knowledge Base management into Normal Admin with a separate GAX permission; Super Admin access follows the approved role model.
-6. Add production hosting, network security, rate limiting, monitoring, and privacy review before enabling clients.
+1. Implement an enforced rate limiter and abuse controls. CORS/origin checks are not authentication and do not prevent direct API calls.
+2. Add monitoring, safe error reporting, usage budgets, and alerts for Workers AI consumption.
+3. Confirm the selected model is available and review current pricing, limits, and data-use terms.
+4. Test Bangla, Banglish, and English responses, hallucination/fallback behavior, prompt injection, malformed requests, and model outages.
+5. Improve retrieval quality. Current D1 matching is a basic keyword search; multilingual semantic retrieval can be introduced with embeddings and Vectorize.
+6. Build Knowledge Base management as a separate authenticated API. Enforce the GAX Management Permission server-side for Normal Admin; Super Admin access follows the approved role model.
+7. Review privacy, retention, and user disclosures before collecting visitor messages.
 
-This repository currently contains starter code only; no service has been deployed and no live database has been connected.
+## Planned implementation stages
+
+1. Create the dedicated GAX D1 database and apply `database/schema.sql`.
+2. Configure the AI and D1 bindings and test the Worker locally.
+3. Build the GenXovise-styled chat widget with quick replies.
+4. Connect Knowledge Base management to Normal Admin with a separate GAX permission.
+5. Add retrieval improvements, automated tests, rate limiting, monitoring, and privacy review.
+6. Deploy only after preview testing and explicit approval.
+
+This repository change does not deploy a Worker, create a D1 database, or change the production GenXovise website.
