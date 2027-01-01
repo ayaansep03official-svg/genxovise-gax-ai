@@ -1,65 +1,78 @@
 # GenXovise GAX AI
 
-GAX (GenXovise AI eXpert) is the planned bilingual support assistant for the GenXovise Web Studio.
+GAX (GenXovise AI eXpert) is the planned bilingual customer-support assistant for GenXovise Web Studio.
 
 ## Foundation status
 
-This branch contains the initial, non-production foundation:
-- Python FastAPI service for response generation.
-- Ollama adapter for a locally run open-source model.
-- Cloudflare Worker API example that reads published knowledge from D1 and forwards grounded context to the Python service.
-- D1 schema for the GAX knowledge base.
+This branch contains an initial Cloudflare-native foundation. It is not deployed and is not production-ready.
 
-No OpenAI API is required by this foundation. Running an open-source model still requires suitable local or hosted compute; GitHub stores source code and does not run the model.
+- Cloudflare Worker handles the public chat API.
+- Cloudflare Workers AI runs the language model through the Worker `AI` binding.
+- Cloudflare D1 stores approved, published GenXovise knowledge.
+- The Worker retrieves matching published knowledge and supplies it to the model.
+- No local Python service, Ollama installation, or separate model-hosting server is required.
 
 ## Architecture
 
 ```text
-Website chat UI
-    |
-Cloudflare Worker (public API, validation, rate limiting)
-    |                  |
-    |                  +--> Cloudflare D1 (published knowledge)
-    |
-    +--> Python FastAPI service (private service-to-service token)
-                 |
-              Ollama
-                 |
-         Open-source model
+GenXovise website chat widget
+          |
+          v
+Cloudflare Worker (/api/chat)
+     |              |
+     v              v
+Cloudflare D1    Workers AI
+(published KB)   (hosted model)
 ```
 
-The Worker retrieves relevant knowledge from D1 and sends only the user's message plus selected public knowledge to the Python service. The Python service does not connect directly to D1.
+The selected starting model is `@cf/google/gemma-4-26b-a4b-it`. The model is configurable with `GAX_MODEL` in `backend/wrangler.toml`. Model availability, pricing, and limits can change; check the current Cloudflare model catalogue before production use.
 
 ## Project layout
 
-- `python/`: GAX response engine.
-- `backend/`: Cloudflare Worker example.
-- `database/`: D1 schema.
-- `frontend/chat-widget/`: reserved for the later website widget.
-- `docs/`: setup and security notes.
+- `backend/worker.js`: chat API, D1 retrieval, prompt boundaries, and Workers AI inference.
+- `backend/wrangler.toml`: Worker, AI binding, D1 binding, and environment configuration.
+- `database/schema.sql`: D1 knowledge-base schema.
+- `frontend/chat-widget/`: reserved for the website chat widget.
+- `docs/`: security, setup, and next-step notes.
 
-## Local development
+## Requirements
 
-Requirements: Python 3.11+, Ollama, and a model compatible with Ollama.
+- A Cloudflare account with Workers AI enabled.
+- Node.js and npm.
+- Wrangler CLI (used through `npx wrangler`).
+- A dedicated GAX D1 database.
 
-1. Install Ollama from its official site and start the Ollama service.
-2. Pull a model, for example `ollama pull qwen2.5:3b`.
-3. In `python/`, create a virtual environment and install the root requirements:
-   `python -m pip install -r requirements.txt`
-4. Copy `.env.example` to `python/.env` and set a long random `GAX_INTERNAL_API_TOKEN`.
-5. Start the API from the repository root:
-   `uvicorn python.main:app --host 127.0.0.1 --port 8000`
-6. Check `http://127.0.0.1:8000/health`.
+## Setup
 
-The Cloudflare Worker is a separate deployment and needs its own D1 binding and secret configuration. Do not expose the Python service directly to the public internet.
+1. Create a D1 database for GAX:
+   `npx wrangler d1 create genxovise-gax-db`
+2. Copy the returned database name and ID into `backend/wrangler.toml`.
+3. From the `backend/` directory, install/use Wrangler and authenticate:
+   `npx wrangler login`
+4. Apply the schema to the local development database:
+   `npx wrangler d1 execute genxovise-gax-db --local --file=../database/schema.sql`
+5. Set `ALLOWED_ORIGINS` in `backend/wrangler.toml` to the exact GenXovise website origin(s). Do not use a wildcard for the production chat API.
+6. Start the Worker locally:
+   `npx wrangler dev`
 
-## Important limitations
+Workers AI inference runs on Cloudflare infrastructure even during local development, so local testing still uses your Cloudflare account and may consume paid or free Workers AI allocation. Review current usage and pricing before repeated testing.
 
-- This is a foundation, not a deployed or production-ready assistant.
-- Ollama on a developer PC is suitable for local testing, not reliable public production hosting.
-- A deployed Worker cannot reach a developer's `localhost`; production needs a securely hosted Python/Ollama service or another private reachable runtime.
-- The Worker example is a starting point. Add production rate limiting, abuse protection, monitoring, robust retrieval, and admin authentication before launch.
-- Never commit API tokens, credentials, customer private data, or `.env` files.
+## API
+
+- `GET /health` — basic Worker health check.
+- `POST /api/chat` — accepts JSON: `{"message":"..." }`; returns JSON: `{"answer":"..." }`.
+
+The chat endpoint accepts messages up to 2,000 characters. Browser requests are restricted by the `ALLOWED_ORIGINS` allowlist.
+
+## Important limitations before launch
+
+- No service or D1 database has been deployed or connected by this repository change.
+- D1 retrieval is currently simple keyword matching, not semantic search. Vectorize/embeddings and stronger multilingual retrieval can be added later.
+- Add an enforced rate limiter, abuse controls, monitoring, usage budgets, and privacy review before public launch.
+- Add admin authentication and server-side permission checks before building Knowledge Base management. Public chat must only retrieve published entries.
+- Validate model output and test Bangla, Banglish, English, prompt-injection attempts, empty knowledge results, and model failures.
+- Configure the real website origins and D1 database ID before testing the browser integration.
+- Never commit credentials, API tokens, customer private data, or local environment files.
 
 ## License
 
