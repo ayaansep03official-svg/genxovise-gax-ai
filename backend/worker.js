@@ -1,6 +1,7 @@
 const DEFAULT_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const MAX_MESSAGE_LENGTH = 2000;
 const MAX_CONTEXT_LENGTH = 8000;
+const MAX_BODY_BYTES = 10_000;
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -22,10 +23,7 @@ function allowedOrigin(request, env) {
     .map((value) => value.trim())
     .filter(Boolean);
 
-  return {
-    origin,
-    allowed: allowedOrigins.includes(origin),
-  };
+  return { origin, allowed: allowedOrigins.includes(origin) };
 }
 
 function corsHeaders(origin) {
@@ -35,7 +33,7 @@ function corsHeaders(origin) {
     "access-control-allow-methods": "GET, POST, OPTIONS",
     "access-control-allow-headers": "Content-Type",
     "access-control-max-age": "86400",
-    "vary": "Origin",
+    vary: "Origin",
   };
 }
 
@@ -96,7 +94,16 @@ export default {
     }
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ status: "ok", service: "gax-worker", ai: "configured" }, 200, headers);
+      return json(
+        {
+          status: "ok",
+          service: "gax-worker",
+          ai: Boolean(env.AI),
+          database: Boolean(env.GAX_DB),
+        },
+        200,
+        headers,
+      );
     }
 
     if (request.method !== "POST" || url.pathname !== "/api/chat") {
@@ -107,19 +114,27 @@ export default {
       return json({ error: "GAX is not fully configured yet." }, 503, headers);
     }
 
+    if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+      return json({ error: "Content-Type must be application/json." }, 415, headers);
+    }
+
     const contentLength = Number(request.headers.get("Content-Length") || 0);
-    if (contentLength > 10_000) {
+    if (contentLength > MAX_BODY_BYTES) {
       return json({ error: "Request is too large." }, 413, headers);
     }
 
     let body;
     try {
-      body = await request.json();
+      const rawBody = await request.text();
+      if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
+        return json({ error: "Request is too large." }, 413, headers);
+      }
+      body = JSON.parse(rawBody);
     } catch {
       return json({ error: "Invalid JSON body." }, 400, headers);
     }
 
-    const message = typeof body.message === "string" ? body.message.trim() : "";
+    const message = typeof body?.message === "string" ? body.message.trim() : "";
     if (!message || message.length > MAX_MESSAGE_LENGTH) {
       return json(
         { error: `Message must be between 1 and ${MAX_MESSAGE_LENGTH} characters.` },
