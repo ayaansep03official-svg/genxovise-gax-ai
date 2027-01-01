@@ -26,7 +26,7 @@ export default {
     }
 
     // Basic starter retrieval. Replace with better search/ranking before production.
-    const terms = [...new Set(message.toLowerCase().split(/[^\\p{L}\\p{N}]+/u).filter((x) => x.length > 2))].slice(0, 5);
+    const terms = [...new Set(message.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((x) => x.length > 2))].slice(0, 5);
     let rows = [];
     if (terms.length) {
       const clauses = terms.map(() => "(lower(title) LIKE ? OR lower(content) LIKE ?)").join(" OR ");
@@ -41,7 +41,7 @@ export default {
     }
     const knowledgeContext = rows
       .map((row) => `[${row.category}] ${row.title}: ${row.content}`)
-      .join("\\n");
+      .join("\n");
 
     let aiResponse;
     try {
