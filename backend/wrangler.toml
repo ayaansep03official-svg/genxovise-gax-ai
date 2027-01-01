@@ -7,8 +7,8 @@ binding = "AI"
 
 [[d1_databases]]
 binding = "GAX_DB"
-database_name = "REPLACE_WITH_GAX_D1_DATABASE_NAME"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_name = "genxovise-gax-db"
+database_id = "6811b8e2-e29b-48b0-bb14-af5c46d7408c"
 
 [vars]
 GAX_MODEL = "@cf/google/gemma-4-26b-a4b-it"
